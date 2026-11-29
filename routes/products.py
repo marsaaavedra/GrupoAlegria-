@@ -10,15 +10,13 @@ import uuid
 products_bp = Blueprint('products', __name__)
 db = dbase.dbConnection()
 
-# ==============================================================================
-# SECCIÓN INTEGRANTE 1 (HU-04) & INTEGRANTE 4 (HU-10, HU-11): LISTAR Y FILTRAR
-# ==============================================================================
+
 
 @products_bp.route('/products', methods=['GET'])
 def list_products():
     products_col = db['products']
 
-    # Obtener parámetros de búsqueda
+   
     name = request.args.get('name', '').strip()
     category = request.args.get('category', '').strip()
     min_price = request.args.get('min_price', '').strip()
@@ -26,7 +24,7 @@ def list_products():
 
     query = {}
 
-    # HU-10: Buscar por nombre
+    
     if name:
         import re
         query['name'] = {
@@ -34,14 +32,14 @@ def list_products():
             '$options': 'i'
         }
 
-    # HU-10: Filtrar por categoría
+   
     if category:
         if category in CATEGORIES:
             query['category'] = category
         else:
             category = ''
 
-    # HU-11: Filtrar por rango de precio
+  
     price_filter = {}
 
     try:
@@ -65,7 +63,7 @@ def list_products():
     if price_filter:
         query['price'] = price_filter
 
-    # Consultar productos con todos los filtros
+    
     products_list = list(products_col.find(query).sort('name', 1))
 
     return render_template(
@@ -79,9 +77,7 @@ def list_products():
     )
 
 
-# ==============================================================================
-# SECCIÓN INTEGRANTE 2 (HU-03, HU-05, HU-08): CREAR PRODUCTO E IMÁGENES
-# ==============================================================================
+
 
 @products_bp.route('/products/new', methods=['GET', 'POST'])
 def create_product():
@@ -102,7 +98,7 @@ def create_product():
             stock = int(stock)
 
             if price <= 0 or stock < 0:
-            raise ValueError
+                raise ValueError
 
         except ValueError:
             flash('El precio y el stock deben ser números válidos y positivos.', 'warning')
@@ -146,30 +142,150 @@ def create_product():
 
 
 # ==============================================================================
-# SECCIÓN INTEGRANTE 3 (HU-06): VER DETALLE DEL PRODUCTO
+# SECCIÓN INTEGRANTE 3 (HU-06, HU-07, HU-09): DETALLE, EDICIÓN Y ELIMINACIÓN
 # ==============================================================================
+
+DEFAULT_IMAGE = '/static/img/default-product.png'
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp'}
+
+
+def _find_product(id):
+    """Devuelve el producto con ese id, o None si el id es inválido o no existe."""
+    if not ObjectId.is_valid(id):
+        return None
+    return db['products'].find_one({'_id': ObjectId(id)})
+
+
+def _product_not_found():
+    flash('El producto solicitado no existe.', 'danger')
+    return redirect(url_for('products.list_products'))
+
+
+def _is_uploaded_image(path):
+    return bool(path) and path.startswith('/static/uploads/')
+
+
+def _remove_uploaded_image(path):
+    """Borra del disco una imagen subida (nunca la imagen por defecto)."""
+    if not _is_uploaded_image(path):
+        return
+    filename = os.path.basename(path)
+    full_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
+    if os.path.isfile(full_path):
+        os.remove(full_path)
+
+
+def _save_uploaded_image(image):
+    """Guarda la imagen en static/uploads/ y devuelve su ruta web."""
+    filename = str(uuid.uuid4()) + '_' + secure_filename(image.filename)
+    upload_folder = current_app.config['UPLOAD_FOLDER']
+    os.makedirs(upload_folder, exist_ok=True)
+    image.save(os.path.join(upload_folder, filename))
+    return '/static/uploads/' + filename
+
+
+# ----------------------------- HU-06: DETALLE --------------------------------
 @products_bp.route('/products/<id>', methods=['GET'])
 def detail_product(id):
-    # TODO: Integrante 3 implementa la consulta por ObjectId(id) y detail.html
-    flash("Vista /products/<id> en construcción (Integrante 3)", "info")
-    return redirect(url_for('products.list_products'))
+    product = _find_product(id)
+    if product is None:
+        return _product_not_found()
+    return render_template('detail.html', product=product)
 
 
-# ==============================================================================
-# SECCIÓN INTEGRANTE 3 (HU-07): EDITAR PRODUCTO
-# ==============================================================================
+# ----------------------------- HU-07: EDITAR ---------------------------------
 @products_bp.route('/products/<id>/edit', methods=['GET', 'POST'])
 def edit_product(id):
-    # TODO: Integrante 3 implementa la carga de datos y update_one aquí
-    flash("Vista /products/<id>/edit en construcción (Integrante 3)", "info")
+    product = _find_product(id)
+    if product is None:
+        return _product_not_found()
+
+    if request.method == 'GET':
+        return render_template('product_edit.html', product=product,
+                               categories=CATEGORIES)
+
+    # POST: validar y actualizar
+    form = {
+        'name': request.form.get('name', '').strip(),
+        'description': request.form.get('description', '').strip(),
+        'price': request.form.get('price', '').strip(),
+        'stock': request.form.get('stock', '').strip(),
+        'category': request.form.get('category', '').strip(),
+    }
+    image = request.files.get('image')
+
+    def back_to_form(message):
+        """Vuelve al formulario conservando lo que el usuario escribió."""
+        flash(message, 'warning')
+        shown = dict(product)
+        shown.update(form)
+        return render_template('product_edit.html', product=shown,
+                               categories=CATEGORIES)
+
+    if not all(form.values()):
+        return back_to_form('Todos los campos son obligatorios.')
+
+    try:
+        price = float(form['price'])
+        stock = int(form['stock'])
+        if price <= 0 or stock < 0:
+            raise ValueError
+    except ValueError:
+        return back_to_form('El precio debe ser mayor que 0 y el stock un entero no negativo.')
+
+    if form['category'] not in CATEGORIES:
+        return back_to_form('Selecciona una categoría válida.')
+
+    new_image_path = None
+    if image and image.filename:
+        extension = image.filename.rsplit('.', 1)[-1].lower() if '.' in image.filename else ''
+        if extension not in ALLOWED_EXTENSIONS:
+            return back_to_form('La imagen debe ser PNG, JPG, JPEG o WEBP.')
+        new_image_path = _save_uploaded_image(image)
+
+    updated = {
+        'name': form['name'],
+        'description': form['description'],
+        'price': price,
+        'stock': stock,
+        'category': form['category'],
+        'image': new_image_path or product.get('image') or DEFAULT_IMAGE,
+    }
+
+    try:
+        db['products'].update_one({'_id': product['_id']}, {'$set': updated})
+    except Exception as e:
+        if new_image_path:
+            _remove_uploaded_image(new_image_path)
+        flash('Error al actualizar el producto: ' + str(e), 'danger')
+        return redirect(url_for('products.edit_product', id=id))
+
+    # Si se reemplazó la imagen, eliminar la anterior del disco
+    if new_image_path:
+        _remove_uploaded_image(product.get('image'))
+
+    flash('Producto actualizado correctamente.', 'success')
     return redirect(url_for('products.list_products'))
 
 
-# ==============================================================================
-# SECCIÓN INTEGRANTE 3 (HU-09): ELIMINAR PRODUCTO (CONFIRMACIÓN)
-# ==============================================================================
+# ------------------------ HU-09: ELIMINAR (CONFIRMACIÓN) ---------------------
 @products_bp.route('/products/<id>/delete', methods=['GET', 'POST'])
 def delete_product(id):
-    # TODO: Integrante 3 implementa pantalla de confirmación GET y delete_one POST
-    flash("Vista /products/<id>/delete en construcción (Integrante 3)", "info")
+    product = _find_product(id)
+    if product is None:
+        return _product_not_found()
+
+    # GET: solo muestra la pantalla de confirmación, NO borra nada
+    if request.method == 'GET':
+        return render_template('delete_confirm.html', product=product)
+
+    # POST: el usuario confirmó explícitamente
+    try:
+        db['products'].delete_one({'_id': product['_id']})
+    except Exception as e:
+        flash('Error al eliminar el producto: ' + str(e), 'danger')
+        return redirect(url_for('products.detail_product', id=id))
+
+    _remove_uploaded_image(product.get('image'))
+    flash(f'El producto "{product["name"]}" fue eliminado.', 'success')
     return redirect(url_for('products.list_products'))

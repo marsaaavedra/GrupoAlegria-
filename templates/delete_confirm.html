@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}Eliminar {{ product.name }} - SuperMarket{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+
+        <div class="card shadow-sm border-danger">
+            <div class="card-header bg-danger text-white">
+                <h3 class="mb-0">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Confirmar eliminación
+                </h3>
+            </div>
+
+            <div class="card-body p-4 text-center">
+
+                <p class="fs-5">¿Seguro que deseas eliminar este producto del inventario?</p>
+
+                <img src="{{ product.image or '/static/img/default-product.png' }}"
+                     alt="{{ product.name }}" width="140" height="140"
+                     class="rounded border mb-3" style="object-fit: cover;">
+
+                <h4 class="fw-bold mb-1">{{ product.name }}</h4>
+                <p class="text-muted mb-1">{{ product.category }}</p>
+                <p class="mb-3">
+                    Bs {{ "%.2f"|format(product.price) }} &middot; {{ product.stock }} en stock
+                </p>
+
+                <div class="alert alert-warning">
+                    <i class="bi bi-info-circle me-1"></i>Esta acción no se puede deshacer.
+                </div>
+
+                <form action="{{ url_for('products.delete_product', id=product._id) }}" method="POST"
+                      class="d-flex justify-content-center gap-2">
+                    <a href="{{ url_for('products.list_products') }}"
+                       class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle me-1"></i>Cancelar
+                    </a>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-1"></i>Confirmar Eliminación
+                    </button>
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
