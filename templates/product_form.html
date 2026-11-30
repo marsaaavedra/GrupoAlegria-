@@ -98,15 +98,20 @@
 
                     <div class="mb-4">
                         <label for="image" class="form-label fw-semibold">
-                            Imagen del producto
+                            Imagen del producto (Subir archivo o pegar URL)
                         </label>
                         <input type="file"
-                               class="form-control"
+                               class="form-control mb-2"
                                id="image"
                                name="image"
                                accept=".jpg,.jpeg,.png,.webp">
+                        <input type="url"
+                               class="form-control"
+                               id="image_url"
+                               name="image_url"
+                               placeholder="O pega una URL externa: https://ejemplo.com/producto.jpg">
                         <div class="form-text">
-                            Formatos permitidos: JPG, JPEG, PNG y WEBP.
+                            Opcional. Formatos locales: JPG, JPEG, PNG y WEBP. Si dejas ambos campos vacíos se usará una imagen por defecto.
                         </div>
                     </div>
 

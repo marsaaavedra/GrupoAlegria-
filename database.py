@@ -2,7 +2,7 @@ import os
 from pymongo import MongoClient
 import certifi
 
-DEFAULT_URI = 'mongodb://localhost:27017'
+DEFAULT_URI = 'mongodb+srv://alejandroreyes_db_user:2026Reyes..@cluster0.i9ajxat.mongodb.net/'
 DB_NAME = 'supermercado_db'
 
 

@@ -2,144 +2,124 @@
 
 ## 1. Descripción del proyecto
 
-El proyecto consiste en el desarrollo de un sistema web para la gestión de inventario de un supermercado. Permite administrar los productos registrados, consultar sus características y realizar operaciones relacionadas con su gestión.
+El proyecto consiste en el desarrollo de una aplicación web full-stack para la gestión de inventario de un supermercado. Permite administrar el catálogo de productos registrados, consultar sus fichas detalladas y realizar operaciones completas de mantenimiento (CRUD) con persistencia en la nube.
 
-El sistema facilita la búsqueda y organización de productos mediante diferentes criterios, como el nombre, la categoría y el rango de precios.
+Además, facilita la búsqueda y organización de mercancía mediante filtros combinados por nombre, categoría de pasillo y rango de precios.
 
 ## 2. Objetivos
 
-- Desarrollar una aplicación web para gestionar productos de un supermercado.
-- Implementar operaciones de registro, consulta, modificación y eliminación de productos.
-- Permitir la búsqueda de productos por nombre y categoría.
-- Incorporar filtros por rango de precios.
-- Almacenar la información de los productos utilizando MongoDB.
+- Desarrollar una aplicación web modular con Flask para gestionar productos de un supermercado.
+- Implementar operaciones completas de registro, consulta, edición y eliminación con confirmación.
+- Gestionar imágenes de productos (carga local en `static/uploads/`, URL externa e imagen por defecto).
+- Permitir la búsqueda dinámica de productos combinando nombre, categoría y rango de precios.
+- Almacenar y consultar la información utilizando MongoDB Atlas.
 
 ## 3. Tecnologías utilizadas
 
-- **Python:** lenguaje de programación.
-- **Flask:** framework para el desarrollo de la aplicación web.
-- **MongoDB:** base de datos NoSQL.
-- **PyMongo:** conexión entre Python y MongoDB.
-- **HTML y Jinja2:** estructura y presentación de las páginas.
-- **Bootstrap:** diseño de la interfaz.
-- **Git y GitHub:** control de versiones y trabajo colaborativo.
+- **Python 3:** lenguaje de programación principal.
+- **Flask:** framework web con arquitectura modular mediante Blueprints.
+- **MongoDB Atlas:** base de datos NoSQL en la nube.
+- **PyMongo & Certifi:** driver de conexión segura TLS/SSL entre Python y MongoDB.
+- **HTML5 & Jinja2:** motor de plantillas con herencia desde `base.html`.
+- **Bootstrap 5.3 & Bootstrap Icons:** diseño responsivo de la interfaz.
+- **Git & GitHub:** control de versiones y trabajo colaborativo.
 
 ## 4. Estructura del proyecto
 
 ```text
 GrupoAlegria-/
 │
-├── app.py
-├── database.py
-├── seed_products.py
-├── requirements.txt
-├── README.md
+├── app.py                      # Punto de entrada principal y registro de Blueprints
+├── database.py                 # Configuración y conexión a MongoDB Atlas
+├── seed_products.py            # Script de carga inicial de 15 productos de prueba
+├── requirements.txt            # Dependencias del proyecto
+├── README.md                   # Documentación técnica
 │
 ├── models/
-│   └── product.py
+│   └── product.py              # Modelo Product y categorías oficiales del supermercado
 │
 ├── routes/
-│   └── products.py
+│   └── products.py             # Rutas CRUD, validaciones, manejo de archivos y filtros
 │
 ├── static/
 │   ├── img/
-│   └── uploads/
+│   │   └── default-product.png # Imagen genérica por defecto
+│   └── uploads/                # Carpeta de almacenamiento de imágenes subidas
 │
 └── templates/
-    ├── base.html
-    └── index.html
+    ├── base.html               # Plantilla maestra (Navbar y alertas Flash)
+    ├── index.html              # Listado principal y panel de búsqueda/filtros
+    ├── product_form.html       # Formulario de registro de nuevo producto
+    ├── detail.html             # Ficha de detalle individual del producto
+    ├── product_edit.html       # Formulario de edición de producto
+    └── delete_confirm.html     # Pantalla de confirmación de eliminación
 ```
+
 ## 5. Funcionalidades del sistema
 
-El sistema contempla las siguientes funcionalidades:
+- **Listado de Inventario (`/products`):** Visualización tabular responsiva con estado de stock, precio y accesos directos a las acciones CRUD.
+- **Registro de Productos (`/products/new`):** Formulario con validación de datos numéricos, selección de categoría y asignación de imagen mediante carga local (`PNG`, `JPG`, `JPEG`, `WEBP`), URL externa o imagen por defecto.
+- **Detalle de Producto (`/products/<id>`):** Ficha completa con imagen ampliada, descripción e indicador visual de disponibilidad.
+- **Edición de Producto (`/products/<id>/edit`):** Precarga de datos existentes, actualización en MongoDB y reemplazo limpio de archivos de imagen o URL.
+- **Eliminación Segura (`/products/<id>/delete`):** Pantalla intermedia de confirmación antes de borrar el documento y su archivo local asociado.
+- **Búsqueda y Filtros Combinados:** Consulta dinámica en MongoDB utilizando expresiones regulares insensibles a mayúsculas (`$regex`) y operadores de rango (`$gte`, `$lte`).
 
-- Registro de productos.
-- Visualización del inventario.
-- Consulta del detalle de productos.
-- Edición de productos.
-- Eliminación de productos.
-- Carga de imágenes de productos.
-- Búsqueda de productos por nombre.
-- Filtrado de productos por categoría.
-- Filtrado por precio mínimo y máximo.
-
-**Funcionalidades desarrolladas en esta asignación:**
-- Búsqueda de productos por nombre y categoría (A10).
-- Filtrado de productos por rango de precios (A11).
-- Script para registrar 15 productos de ejemplo en MongoDB (A12).
 ## 6. Instalación y ejecución
 
 ### Requisitos previos
 
-- Python instalado.
-- MongoDB Atlas o una instancia de MongoDB.
+- Python 3.10 o superior instalado.
+- Acceso a internet (para conexión con MongoDB Atlas).
 - Git instalado.
 
 ### Clonar el repositorio
 
 ```bash
-git clone https://github.com/marsaaavedra/GrupoAlegria-.git
+git clone [https://github.com/marsaaavedra/GrupoAlegria-.git](https://github.com/marsaaavedra/GrupoAlegria-.git)
 cd GrupoAlegria-
 ```
 
-### Crear el entorno virtual
+### Crear y activar el entorno virtual
 
 ```bash
-py -m venv .venv
+python -m venv .venv
+.venv\Scripts\activate
 ```
 
 ### Instalar las dependencias
 
 ```bash
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
-### Configurar la base de datos
+### Poblar datos de prueba (Opcional)
 
-La aplicación utiliza MongoDB mediante PyMongo. La conexión se configura en el archivo `database.py`.
+Para cargar los 15 productos iniciales de supermercado en la base de datos:
 
-Se debe disponer de una conexión válida a MongoDB y configurar correctamente el acceso a la base de datos del proyecto.
+```bash
+python seed_products.py
+```
 
 ### Ejecutar la aplicación
 
 ```bash
-.venv\Scripts\python.exe app.py
+python app.py
 ```
 
-La aplicación estará disponible en:
+Abrir en el navegador:
 
 ```text
-http://127.0.0.1:4000
+[http://127.0.0.1:4000](http://127.0.0.1:4000)
 ```
 
-## 7. Datos de ejemplo
+## 7. Equipo de desarrollo (Grupo Alegría)
 
-El proyecto incluye el archivo `seed_products.py`, destinado a registrar 15 productos de ejemplo en la colección `products` de MongoDB.
+- **Integrante 1:** Alejandro Reyes — Arquitectura modular, conexión MongoDB Atlas, modelo `Product`, plantilla base y vista de inventario.
+- **Integrante 2:** Registro de productos, validaciones, alertas Flash y gestión de imágenes.
+- **Integrante 3:** Vista de detalle, edición de productos y pantalla de confirmación de borrado.
+- **Integrante 4:** Buscador por nombre, filtros combinados por categoría y rango de precios, script de datos de prueba y documentación.
 
-Para ejecutar la carga de datos:
+## 8. Repositorio y Video Demostrativo
 
-```bash
-.venv\Scripts\python.exe seed_products.py
-```
-
-Este procedimiento debe realizarse cuando la conexión con MongoDB esté configurada y disponible.
-
-## 8. Búsqueda y filtros
-
-El sistema permite:
-
-- Buscar productos por coincidencias en su nombre.
-- Seleccionar una categoría específica.
-- Establecer un precio mínimo.
-- Establecer un precio máximo.
-- Combinar los diferentes criterios de búsqueda.
-- Limpiar los filtros para volver a consultar el inventario completo.
-
-## 9. Repositorio
-
-GitHub: https://github.com/marsaaavedra/GrupoAlegria-
-
-## 10. Demostración
-
-Se incorporará el enlace al video demostrativo del sistema, con una duración máxima de 3 minutos.
-
+- **Repositorio GitHub:** https://github.com/marsaaavedra/GrupoAlegria-
+- **Video Demostrativo (máx. 3 min):** *[Pegar aquí el enlace de YouTube / Google Drive antes de entregar]*

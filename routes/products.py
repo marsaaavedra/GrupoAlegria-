@@ -88,6 +88,7 @@ def create_product():
         stock = request.form.get('stock', '').strip()
         category = request.form.get('category', '').strip()
         image = request.files.get('image')
+        image_url = request.form.get('image_url', '').strip()
 
         if not name or not description or not price or not stock or not category:
             flash('Todos los campos son obligatorios.', 'warning')
@@ -126,6 +127,11 @@ def create_product():
             image.save(os.path.join(upload_folder, filename))
 
             image_path = '/static/uploads/' + filename
+        elif image_url:
+            if not (image_url.startswith('http://') or image_url.startswith('https://')):
+                flash('La URL de la imagen debe comenzar con http:// o https://', 'warning')
+                return render_template('product_form.html', categories=CATEGORIES)
+            image_path = image_url
 
         product = Product(name, description, price, stock, category, image_path)
 
@@ -139,7 +145,6 @@ def create_product():
             return render_template('product_form.html', categories=CATEGORIES)
 
     return render_template('product_form.html', categories=CATEGORIES)
-
 
 # ==============================================================================
 # SECCIÓN INTEGRANTE 3 (HU-06, HU-07, HU-09): DETALLE, EDICIÓN Y ELIMINACIÓN
@@ -213,6 +218,7 @@ def edit_product(id):
         'category': request.form.get('category', '').strip(),
     }
     image = request.files.get('image')
+    image_url = request.form.get('image_url', '').strip()
 
     def back_to_form(message):
         """Vuelve al formulario conservando lo que el usuario escribió."""
@@ -242,6 +248,10 @@ def edit_product(id):
         if extension not in ALLOWED_EXTENSIONS:
             return back_to_form('La imagen debe ser PNG, JPG, JPEG o WEBP.')
         new_image_path = _save_uploaded_image(image)
+    elif image_url:
+        if not (image_url.startswith('http://') or image_url.startswith('https://')):
+            return back_to_form('La URL de la imagen debe comenzar con http:// o https://')
+        new_image_path = image_url
 
     updated = {
         'name': form['name'],
@@ -255,12 +265,12 @@ def edit_product(id):
     try:
         db['products'].update_one({'_id': product['_id']}, {'$set': updated})
     except Exception as e:
-        if new_image_path:
+        if new_image_path and _is_uploaded_image(new_image_path):
             _remove_uploaded_image(new_image_path)
         flash('Error al actualizar el producto: ' + str(e), 'danger')
         return redirect(url_for('products.edit_product', id=id))
 
-    # Si se reemplazó la imagen, eliminar la anterior del disco
+    # Si se reemplazó la imagen, eliminar la anterior del disco si era local
     if new_image_path:
         _remove_uploaded_image(product.get('image'))
 
