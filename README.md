@@ -134,7 +134,6 @@ La base de datos utilizada por el proyecto es:
 supermercado_db
 ```
 
-No se deben publicar contraseñas ni credenciales reales en el repositorio.
 
 ### 6.6. Cargar productos de prueba (opcional)
 
