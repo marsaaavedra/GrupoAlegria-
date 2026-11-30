@@ -115,9 +115,9 @@ Abrir en el navegador:
 ## 7. Equipo de desarrollo (Grupo Alegría)
 
 - **Integrante 1:** Alejandro Reyes — Arquitectura modular, conexión MongoDB Atlas, modelo `Product`, plantilla base y vista de inventario.
-- **Integrante 2:** Registro de productos, validaciones, alertas Flash y gestión de imágenes.
-- **Integrante 3:** Vista de detalle, edición de productos y pantalla de confirmación de borrado.
-- **Integrante 4:** Buscador por nombre, filtros combinados por categoría y rango de precios, script de datos de prueba y documentación.
+- **Integrante 2:** Gabriel Arce — Registro de productos, validaciones, alertas Flash y gestión de imágenes.
+- **Integrante 3:** Mariel Saavedra — Vista de detalle, edición de productos y pantalla de confirmación de borrado.
+- **Integrante 4:** Dania Cano — Buscador por nombre, filtros combinados por categoría y rango de precios, script de datos de prueba y documentación.
 
 ## 8. Repositorio y Video Demostrativo
 
