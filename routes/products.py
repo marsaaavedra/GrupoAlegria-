@@ -63,8 +63,67 @@ def list_products():
     if price_filter:
         query['price'] = price_filter
 
-    
+    # Obtener los productos según los filtros de búsqueda (A10 y A11)
     products_list = list(products_col.find(query).sort('name', 1))
+
+    # A13: RESUMEN DE INVENTARIO
+    inventory_summary = list(products_col.aggregate([
+        {
+            '$group': {
+                '_id': None,
+
+                # Cantidad total de productos registrados
+                'total_products': {
+                    '$sum': 1
+                },
+
+                # Valor monetario total del stock
+                'total_stock_value': {
+                    '$sum': {
+                        '$multiply': [
+                            {'$ifNull': ['$price', 0]},
+                            {'$ifNull': ['$stock', 0]}
+                        ]
+                    }
+                },
+
+                # Productos con stock bajo (entre 1 y 5 unidades)
+                'low_stock': {
+                    '$sum': {
+                        '$cond': [
+                            {
+                                '$and': [
+                                    {'$gt': [{'$ifNull': ['$stock', 0]}, 0]},
+                                    {'$lte': [{'$ifNull': ['$stock', 0]}, 5]}
+                                ]
+                            },
+                            1,
+                            0
+                        ]
+                    }
+                },
+
+                # Productos agotados (stock igual a 0)
+                'out_of_stock': {
+                    '$sum': {
+                        '$cond': [
+                            {'$eq': [{'$ifNull': ['$stock', 0]}, 0]},
+                            1,
+                            0
+                        ]
+                    }
+                }
+            }
+        }
+    ]))
+
+    # Si no existen productos, inicializar las métricas en cero
+    inventory_summary = inventory_summary[0] if inventory_summary else {
+        'total_products': 0,
+        'total_stock_value': 0,
+        'low_stock': 0,
+        'out_of_stock': 0
+    }
 
     return render_template(
         'index.html',
@@ -73,11 +132,9 @@ def list_products():
         name=name,
         category=category,
         min_price=min_price,
-        max_price=max_price
+        max_price=max_price,
+        inventory_summary=inventory_summary
     )
-
-
-
 
 @products_bp.route('/products/new', methods=['GET', 'POST'])
 def create_product():
