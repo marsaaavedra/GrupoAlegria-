@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
 from bson.objectid import ObjectId
+from pymongo import ReturnDocument
 import database as dbase
 from models.product import Product, CATEGORIES
 import os
@@ -299,3 +300,65 @@ def delete_product(id):
     _remove_uploaded_image(product.get('image'))
     flash(f'El producto "{product["name"]}" fue eliminado.', 'success')
     return redirect(url_for('products.list_products'))
+
+
+# ==============================================================================
+# A14: AJUSTE RÁPIDO DE STOCK (+1 / -1)
+# ==============================================================================
+
+def _redirect_to_products():
+    return redirect(url_for('products.list_products'))
+
+
+def _adjust_stock(id, delta):
+    """Ajusta el stock de forma atómica con $inc. delta = +1 o -1."""
+    if not ObjectId.is_valid(id):
+        flash('El producto solicitado no existe.', 'danger')
+        return _redirect_to_products()
+
+    oid = ObjectId(id)
+    query = {'_id': oid}
+
+    # El filtro impide que el stock baje de 0 incluso con peticiones simultáneas.
+    if delta < 0:
+        query['stock'] = {'$gt': 0}
+
+    try:
+        product = db['products'].find_one_and_update(
+            query,
+            {'$inc': {'stock': delta}},
+            return_document=ReturnDocument.AFTER
+        )
+    except Exception as e:
+        flash('Error al actualizar el stock: ' + str(e), 'danger')
+        return _redirect_to_products()
+
+    if product is not None:
+        flash(
+            f'Stock de "{product["name"]}" actualizado a {product["stock"]} unidades.',
+            'success'
+        )
+        return _redirect_to_products()
+
+    # No se actualizó: puede ser producto inexistente o stock ya en 0.
+    existing = db['products'].find_one({'_id': oid}, {'name': 1})
+
+    if existing is not None:
+        flash(
+            f'"{existing["name"]}" ya tiene 0 unidades; no se puede disminuir más.',
+            'warning'
+        )
+    else:
+        flash('El producto solicitado no existe.', 'danger')
+
+    return _redirect_to_products()
+
+
+@products_bp.route('/products/<id>/stock/inc', methods=['POST'])
+def increase_stock(id):
+    return _adjust_stock(id, 1)
+
+
+@products_bp.route('/products/<id>/stock/dec', methods=['POST'])
+def decrease_stock(id):
+    return _adjust_stock(id, -1)
