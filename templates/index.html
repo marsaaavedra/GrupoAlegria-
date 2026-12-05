@@ -168,7 +168,34 @@
                             Bs {{ "%.2f"|format(product.price) }}
                         </td>
 
-                        <td>{{ product.stock }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <!-- A14: quitar 1 unidad -->
+                                <form action="{{ url_for('products.decrease_stock', id=product._id) }}"
+                                      method="POST" class="d-inline">
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger"
+                                            title="{% if product.stock <= 0 %}Sin stock disponible{% else %}Quitar 1 unidad{% endif %}"
+                                            aria-label="Quitar 1 unidad"
+                                            {% if product.stock <= 0 %}disabled{% endif %}>
+                                        <i class="bi bi-dash-lg"></i>
+                                    </button>
+                                </form>
+
+                                <span class="fw-semibold">{{ product.stock }}</span>
+
+                                <!-- A14: agregar 1 unidad -->
+                                <form action="{{ url_for('products.increase_stock', id=product._id) }}"
+                                      method="POST" class="d-inline">
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-success"
+                                            title="Agregar 1 unidad"
+                                            aria-label="Agregar 1 unidad">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
 
                         <td class="text-end text-nowrap">
                             <a href="{{ url_for('products.detail_product', id=product._id) }}"
