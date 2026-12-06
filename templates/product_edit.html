@@ -58,18 +58,19 @@
                     </div>
 
                     <div class="mb-4">
-                        <label for="image" class="form-label fw-semibold">Imagen del producto</label>
+                        <label for="image" class="form-label fw-semibold">Imagen del producto (Subir archivo o pegar URL)</label>
                         <div class="d-flex align-items-center gap-3 mb-2">
                             <img src="{{ product.image or '/static/img/default-product.png' }}"
                                  alt="Imagen actual" width="80" height="80"
                                  class="rounded border" style="object-fit: cover;">
                             <small class="text-muted">Imagen actual</small>
                         </div>
-                        <input type="file" class="form-control" id="image" name="image"
+                        <input type="file" class="form-control mb-2" id="image" name="image"
                                accept=".jpg,.jpeg,.png,.webp">
+                        <input type="url" class="form-control" id="image_url" name="image_url"
+                               placeholder="O pega una nueva URL externa: https://ejemplo.com/producto.jpg">
                         <div class="form-text">
-                            Opcional. Si no eliges un archivo se conserva la imagen actual.
-                            Formatos: JPG, JPEG, PNG y WEBP.
+                            Opcional. Si no eliges archivo ni pegas una URL se conserva la imagen actual.
                         </div>
                     </div>
 

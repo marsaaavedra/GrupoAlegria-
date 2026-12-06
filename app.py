@@ -5,8 +5,8 @@ from routes.products import products_bp
 app = Flask(__name__)
 app.secret_key = 'supermercado_secret_key_db2'
 
-# Configuración para subida de imágenes (HU-05)
-UPLOAD_FOLDER = os.path.join('static', 'uploads')
+# Ruta absoluta garantizada hacia static/uploads
+UPLOAD_FOLDER = os.path.join(app.root_path, 'static', 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
