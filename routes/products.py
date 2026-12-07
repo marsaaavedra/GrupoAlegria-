@@ -1,3 +1,4 @@
+
 from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
 from bson.objectid import ObjectId
 import database as dbase
@@ -6,28 +7,27 @@ import os
 from werkzeug.utils import secure_filename
 import uuid
 
-
 products_bp = Blueprint('products', __name__)
 db = dbase.dbConnection()
 
-LOW_STOCK_THRESHOLD = 5   # A17: stock crítico = de 1 a 5 unidades
-
+# A17: Umbral para considerar un producto con stock bajo
+LOW_STOCK_THRESHOLD = 5
 
 
 @products_bp.route('/products', methods=['GET'])
 def list_products():
     products_col = db['products']
 
-   
+    # Parámetros de búsqueda y filtros
     name = request.args.get('name', '').strip()
     category = request.args.get('category', '').strip()
     min_price = request.args.get('min_price', '').strip()
     max_price = request.args.get('max_price', '').strip()
-    stock_status = request.args.get('stock_status', '').strip()   # A17
+    stock_status = request.args.get('stock_status', '').strip()
 
     query = {}
 
-    
+    # A10: Búsqueda por nombre
     if name:
         import re
         query['name'] = {
@@ -35,22 +35,25 @@ def list_products():
             '$options': 'i'
         }
 
-   
+    # A10: Filtro por categoría
     if category:
         if category in CATEGORIES:
             query['category'] = category
         else:
             category = ''
 
-    # A17: filtro por estado de stock (todos, bajo, agotado)
+    # A17: Filtro por estado del stock
     if stock_status == 'agotado':
         query['stock'] = 0
     elif stock_status == 'bajo':
-        query['stock'] = {'$gte': 1, '$lte': LOW_STOCK_THRESHOLD}
+        query['stock'] = {
+            '$gte': 1,
+            '$lte': LOW_STOCK_THRESHOLD
+        }
     else:
         stock_status = ''
 
-  
+    # A11: Filtro por rango de precios
     price_filter = {}
 
     try:
@@ -74,11 +77,70 @@ def list_products():
     if price_filter:
         query['price'] = price_filter
 
-    
+    # Obtener productos aplicando los filtros
     products_list = list(products_col.find(query).sort('name', 1))
 
-    # A17: total de agotados en TODO el inventario (para el aviso superior)
-    out_of_stock_count = products_col.count_documents({'stock': 0})
+    # A13: RESUMEN GENERAL DEL INVENTARIO
+    inventory_summary = list(products_col.aggregate([
+        {
+            '$group': {
+                '_id': None,
+
+                # Cantidad total de productos
+                'total_products': {
+                    '$sum': 1
+                },
+
+                # Valor monetario total del inventario
+                'total_stock_value': {
+                    '$sum': {
+                        '$multiply': [
+                            {'$ifNull': ['$price', 0]},
+                            {'$ifNull': ['$stock', 0]}
+                        ]
+                    }
+                },
+
+                # Productos con stock bajo: entre 1 y 5
+                'low_stock': {
+                    '$sum': {
+                        '$cond': [
+                            {
+                                '$and': [
+                                    {'$gt': [{'$ifNull': ['$stock', 0]}, 0]},
+                                    {'$lte': [{'$ifNull': ['$stock', 0]}, LOW_STOCK_THRESHOLD]}
+                                ]
+                            },
+                            1,
+                            0
+                        ]
+                    }
+                },
+
+                # Productos agotados
+                'out_of_stock': {
+                    '$sum': {
+                        '$cond': [
+                            {'$eq': [{'$ifNull': ['$stock', 0]}, 0]},
+                            1,
+                            0
+                        ]
+                    }
+                }
+            }
+        }
+    ]))
+
+    # Si no existen productos, inicializar las métricas en cero
+    inventory_summary = inventory_summary[0] if inventory_summary else {
+        'total_products': 0,
+        'total_stock_value': 0,
+        'low_stock': 0,
+        'out_of_stock': 0
+    }
+
+    # A17: Utilizar el mismo contador global de productos agotados de A13
+    out_of_stock_count = inventory_summary['out_of_stock']
 
     return render_template(
         'index.html',
@@ -88,12 +150,11 @@ def list_products():
         category=category,
         min_price=min_price,
         max_price=max_price,
+        inventory_summary=inventory_summary,
         stock_status=stock_status,
         out_of_stock_count=out_of_stock_count,
         low_stock_threshold=LOW_STOCK_THRESHOLD
     )
-
-
 
 
 @products_bp.route('/products/new', methods=['GET', 'POST'])
@@ -144,10 +205,12 @@ def create_product():
             image.save(os.path.join(upload_folder, filename))
 
             image_path = '/static/uploads/' + filename
+
         elif image_url:
             if not (image_url.startswith('http://') or image_url.startswith('https://')):
                 flash('La URL de la imagen debe comenzar con http:// o https://', 'warning')
                 return render_template('product_form.html', categories=CATEGORIES)
+
             image_path = image_url
 
         product = Product(name, description, price, stock, category, image_path)
@@ -162,6 +225,7 @@ def create_product():
             return render_template('product_form.html', categories=CATEGORIES)
 
     return render_template('product_form.html', categories=CATEGORIES)
+
 
 # ==============================================================================
 # SECCIÓN INTEGRANTE 3 (HU-06, HU-07, HU-09): DETALLE, EDICIÓN Y ELIMINACIÓN
@@ -223,8 +287,11 @@ def edit_product(id):
         return _product_not_found()
 
     if request.method == 'GET':
-        return render_template('product_edit.html', product=product,
-                               categories=CATEGORIES)
+        return render_template(
+            'product_edit.html',
+            product=product,
+            categories=CATEGORIES
+        )
 
     # POST: validar y actualizar
     form = {
@@ -232,8 +299,9 @@ def edit_product(id):
         'description': request.form.get('description', '').strip(),
         'price': request.form.get('price', '').strip(),
         'stock': request.form.get('stock', '').strip(),
-        'category': request.form.get('category', '').strip(),
+        'category': request.form.get('category', '').strip()
     }
+
     image = request.files.get('image')
     image_url = request.form.get('image_url', '').strip()
 
@@ -242,8 +310,11 @@ def edit_product(id):
         flash(message, 'warning')
         shown = dict(product)
         shown.update(form)
-        return render_template('product_edit.html', product=shown,
-                               categories=CATEGORIES)
+        return render_template(
+            'product_edit.html',
+            product=shown,
+            categories=CATEGORIES
+        )
 
     if not all(form.values()):
         return back_to_form('Todos los campos son obligatorios.')
@@ -251,23 +322,34 @@ def edit_product(id):
     try:
         price = float(form['price'])
         stock = int(form['stock'])
+
         if price <= 0 or stock < 0:
             raise ValueError
+
     except ValueError:
-        return back_to_form('El precio debe ser mayor que 0 y el stock un entero no negativo.')
+        return back_to_form(
+            'El precio debe ser mayor que 0 y el stock un entero no negativo.'
+        )
 
     if form['category'] not in CATEGORIES:
         return back_to_form('Selecciona una categoría válida.')
 
     new_image_path = None
+
     if image and image.filename:
         extension = image.filename.rsplit('.', 1)[-1].lower() if '.' in image.filename else ''
+
         if extension not in ALLOWED_EXTENSIONS:
             return back_to_form('La imagen debe ser PNG, JPG, JPEG o WEBP.')
+
         new_image_path = _save_uploaded_image(image)
+
     elif image_url:
         if not (image_url.startswith('http://') or image_url.startswith('https://')):
-            return back_to_form('La URL de la imagen debe comenzar con http:// o https://')
+            return back_to_form(
+                'La URL de la imagen debe comenzar con http:// o https://'
+            )
+
         new_image_path = image_url
 
     updated = {
@@ -276,14 +358,19 @@ def edit_product(id):
         'price': price,
         'stock': stock,
         'category': form['category'],
-        'image': new_image_path or product.get('image') or DEFAULT_IMAGE,
+        'image': new_image_path or product.get('image') or DEFAULT_IMAGE
     }
 
     try:
-        db['products'].update_one({'_id': product['_id']}, {'$set': updated})
+        db['products'].update_one(
+            {'_id': product['_id']},
+            {'$set': updated}
+        )
+
     except Exception as e:
         if new_image_path and _is_uploaded_image(new_image_path):
             _remove_uploaded_image(new_image_path)
+
         flash('Error al actualizar el producto: ' + str(e), 'danger')
         return redirect(url_for('products.edit_product', id=id))
 
@@ -299,6 +386,7 @@ def edit_product(id):
 @products_bp.route('/products/<id>/delete', methods=['GET', 'POST'])
 def delete_product(id):
     product = _find_product(id)
+
     if product is None:
         return _product_not_found()
 
@@ -309,6 +397,7 @@ def delete_product(id):
     # POST: el usuario confirmó explícitamente
     try:
         db['products'].delete_one({'_id': product['_id']})
+
     except Exception as e:
         flash('Error al eliminar el producto: ' + str(e), 'danger')
         return redirect(url_for('products.detail_product', id=id))
