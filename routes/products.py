@@ -405,3 +405,66 @@ def delete_product(id):
     _remove_uploaded_image(product.get('image'))
     flash(f'El producto "{product["name"]}" fue eliminado.', 'success')
     return redirect(url_for('products.list_products'))
+
+
+# ---------------------------- A14: AJUSTE RÁPIDO DE STOCK ----------------------------
+@products_bp.route('/products/<id>/stock/inc', methods=['POST'])
+def stock_inc(id):
+    """Aumenta en 1 el stock de un producto usando $inc en MongoDB."""
+    if not ObjectId.is_valid(id):
+        flash('ID de producto inválido.', 'danger')
+        return redirect(url_for('products.list_products'))
+
+    product = db['products'].find_one({'_id': ObjectId(id)})
+    if product is None:
+        flash('El producto solicitado no existe.', 'danger')
+        return redirect(url_for('products.list_products'))
+
+    name = product.get('name', 'el producto')
+
+    try:
+        db['products'].update_one(
+            {'_id': ObjectId(id)},
+            {'$inc': {'stock': 1}}
+        )
+        flash(f'Stock aumentado para "{name}".', 'success')
+    except Exception as e:
+        flash('Error al aumentar el stock: ' + str(e), 'danger')
+
+    return redirect(url_for('products.list_products'))
+
+
+@products_bp.route('/products/<id>/stock/dec', methods=['POST'])
+def stock_dec(id):
+    """Disminuye en 1 el stock de un producto usando $inc, sin permitir valores negativos."""
+    if not ObjectId.is_valid(id):
+        flash('ID de producto inválido.', 'danger')
+        return redirect(url_for('products.list_products'))
+
+    product = db['products'].find_one({'_id': ObjectId(id)})
+    if product is None:
+        flash('El producto solicitado no existe.', 'danger')
+        return redirect(url_for('products.list_products'))
+
+    name = product.get('name', 'el producto')
+
+    current_stock = product.get('stock')
+    try:
+        current_stock = int(current_stock) if current_stock is not None else 0
+    except (TypeError, ValueError):
+        current_stock = 0
+
+    if current_stock <= 0:
+        flash(f'No se puede reducir el stock de "{name}" porque ya está en 0 (agotado).', 'warning')
+        return redirect(url_for('products.list_products'))
+
+    try:
+        db['products'].update_one(
+            {'_id': ObjectId(id)},
+            {'$inc': {'stock': -1}}
+        )
+        flash(f'Stock reducido para "{name}".', 'success')
+    except Exception as e:
+        flash('Error al reducir el stock: ' + str(e), 'danger')
+
+    return redirect(url_for('products.list_products'))

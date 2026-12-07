@@ -279,14 +279,36 @@
                         </td>
 
                         <td>
-                            {{ product.stock }}
-                            {% if product.stock == 0 %}
+                            {% set stock_val = product.stock if (product.stock is not none and product.stock is number) else 0 %}
+                            {{ stock_val }}
+                            {% if stock_val == 0 %}
                                 <span class="badge bg-danger ms-1">Agotado</span>
-                            {% elif product.stock <= low_stock_threshold %}
+                            {% elif stock_val <= low_stock_threshold %}
                                 <span class="badge bg-warning text-dark ms-1">Stock Bajo</span>
                             {% else %}
                                 <span class="badge bg-success ms-1">Disponible</span>
                             {% endif %}
+
+                            <!-- A14: botones de ajuste rápido de stock -->
+                            <form method="POST" action="{{ url_for('products.stock_dec', id=product._id) }}"
+                                  style="display:inline; margin-left: 0.4rem;"
+                                  onsubmit="return confirm('¿Disminuir el stock de {{ product.name | e }}?');">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        {% if stock_val <= 0 %}disabled{% endif %}
+                                        title="Disminuir stock (−1)">
+                                    <i class="bi bi-dash"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('products.stock_inc', id=product._id) }}"
+                                  style="display:inline; margin-left: 0.2rem;"
+                                  onsubmit="return confirm('¿Aumentar el stock de {{ product.name | e }}?');">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-success"
+                                        title="Aumentar stock (+1)">
+                                    <i class="bi bi-plus"></i>
+                                </button>
+                            </form>
                         </td>
 
                         <td class="text-end text-nowrap">
