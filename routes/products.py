@@ -1,11 +1,13 @@
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, make_response
 from bson.objectid import ObjectId
 import database as dbase
 from models.product import Product, CATEGORIES
 import os
 from werkzeug.utils import secure_filename
 import uuid
+import csv
+import io
 
 products_bp = Blueprint('products', __name__)
 db = dbase.dbConnection()
@@ -468,3 +470,52 @@ def stock_dec(id):
         flash('Error al reducir el stock: ' + str(e), 'danger')
 
     return redirect(url_for('products.list_products'))
+
+# A-14 exportacion de busqueda a csv
+@products_bp.route('/products/export', methods=['GET'])
+def export_products():
+    products_col = db['products']
+
+    name = request.args.get('name', '').strip()
+    category = request.args.get('category', '').strip()
+    min_price = request.args.get('min_price', '').strip()
+    max_price = request.args.get('max_price', '').strip()
+
+    query = {}
+
+    if name:
+        import re
+        query['name'] = {'$regex': re.escape(name), '$options': 'i'}
+
+    if category in CATEGORIES:
+        query['category'] = category
+
+    price_filter = {}
+    try:
+        if min_price:
+            price_filter['$gte'] = float(min_price)
+        if max_price:
+            price_filter['$lte'] = float(max_price)
+        if price_filter:
+            query['price'] = price_filter
+    except ValueError:
+        price_filter = {}
+
+    products = products_col.find(query).sort('name', 1)
+
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=';')
+    writer.writerow(['Producto', 'Descripción', 'Categoría', 'Precio (Bs)', 'Stock'])
+
+    for product in products:
+        writer.writerow([
+            product.get('name', ''),
+            product.get('description', ''),
+            product.get('category', ''),
+            product.get('price', 0),
+            product.get('stock', 0),
+        ])
+
+    response = make_response(output.getvalue())
+    response.headers['Content-Disposition'] = 'attachment; filename=productos.csv'
+    return response
