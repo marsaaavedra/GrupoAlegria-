@@ -14,6 +14,101 @@
     </span>
 </div>
 
+
+<!-- A13: DASHBOARD DE MÉTRICAS DEL INVENTARIO -->
+<div class="row g-3 mb-4">
+
+    <!-- Total de productos -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <p class="text-muted mb-1">Total de productos</p>
+                    <h3 class="fw-bold mb-0">
+                        {{ inventory_summary.total_products }}
+                    </h3>
+                </div>
+                <div class="rounded-circle bg-primary-subtle text-primary p-3">
+                    <i class="bi bi-box-seam fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Valor total del inventario -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <p class="text-muted mb-1">Valor total del inventario</p>
+                    <h3 class="fw-bold mb-0">
+                        Bs {{ "%.2f"|format(inventory_summary.total_stock_value) }}
+                    </h3>
+                </div>
+                <div class="rounded-circle bg-success-subtle text-success p-3">
+                    <i class="bi bi-cash-stack fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Productos con stock bajo -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="{{ url_for('products.list_products', stock_status='bajo') }}"
+           class="text-decoration-none text-reset">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-1">Stock bajo (1-{{ low_stock_threshold }})</p>
+                        <h3 class="fw-bold mb-0 text-warning">
+                            {{ inventory_summary.low_stock }}
+                        </h3>
+                    </div>
+                    <div class="rounded-circle bg-warning-subtle text-warning p-3">
+                        <i class="bi bi-exclamation-triangle fs-3"></i>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Productos agotados -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="{{ url_for('products.list_products', stock_status='agotado') }}"
+           class="text-decoration-none text-reset">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-1">Productos agotados</p>
+                        <h3 class="fw-bold mb-0 text-danger">
+                            {{ inventory_summary.out_of_stock }}
+                        </h3>
+                    </div>
+                    <div class="rounded-circle bg-danger-subtle text-danger p-3">
+                        <i class="bi bi-x-circle fs-3"></i>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+</div>
+<!-- FIN A13 -->
+
+
+<!-- A17: AVISO DE PRODUCTOS AGOTADOS -->
+{% if out_of_stock_count > 0 %}
+<div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+    <div>
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        Hay <strong>{{ out_of_stock_count }}</strong>
+        producto{{ 's' if out_of_stock_count != 1 }} agotado{{ 's' if out_of_stock_count != 1 }} en el inventario.
+    </div>
+    <a href="{{ url_for('products.list_products', stock_status='agotado') }}"
+       class="btn btn-sm btn-danger">Ver agotados</a>
+</div>
+{% endif %}
+
 <!-- A10: BUSQUEDA POR NOMBRE Y CATEGORIA -->
 <!-- A11: FILTRO POR RANGO DE PRECIO -->
 
@@ -98,6 +193,7 @@
                     >
                 </div>
 
+
                 <!-- A15: Ordenar por -->
                 <div class="col-md-6">
                     <label for="sort" class="form-label fw-semibold">
@@ -110,6 +206,22 @@
                             {{ option[0] }}
                         </option>
                         {% endfor %}
+                    </select>
+                </div>
+
+                <!-- A17: Filtro por estado de stock -->
+                <div class="col-md-6">
+                    <label for="stock_status" class="form-label fw-semibold">
+                        Estado de stock
+                    </label>
+                    <select class="form-select" id="stock_status" name="stock_status">
+                        <option value="" {% if not stock_status %}selected{% endif %}>Todos</option>
+                        <option value="bajo" {% if stock_status == 'bajo' %}selected{% endif %}>
+                            Stock bajo (1 a {{ low_stock_threshold }})
+                        </option>
+                        <option value="agotado" {% if stock_status == 'agotado' %}selected{% endif %}>
+                            Agotados (0)
+                        </option>
                     </select>
                 </div>
 
@@ -183,32 +295,36 @@
                         </td>
 
                         <td>
-                            <div class="d-flex align-items-center gap-2">
-                                <!-- A14: quitar 1 unidad -->
-                                <form action="{{ url_for('products.decrease_stock', id=product._id) }}"
-                                      method="POST" class="d-inline">
-                                    <button type="submit"
-                                            class="btn btn-sm btn-outline-danger"
-                                            title="{% if product.stock <= 0 %}Sin stock disponible{% else %}Quitar 1 unidad{% endif %}"
-                                            aria-label="Quitar 1 unidad"
-                                            {% if product.stock <= 0 %}disabled{% endif %}>
-                                        <i class="bi bi-dash-lg"></i>
-                                    </button>
-                                </form>
+                            {% set stock_val = product.stock if (product.stock is not none and product.stock is number) else 0 %}
+                            {{ stock_val }}
+                            {% if stock_val == 0 %}
+                                <span class="badge bg-danger ms-1">Agotado</span>
+                            {% elif stock_val <= low_stock_threshold %}
+                                <span class="badge bg-warning text-dark ms-1">Stock Bajo</span>
+                            {% else %}
+                                <span class="badge bg-success ms-1">Disponible</span>
+                            {% endif %}
 
-                                <span class="fw-semibold">{{ product.stock }}</span>
-
-                                <!-- A14: agregar 1 unidad -->
-                                <form action="{{ url_for('products.increase_stock', id=product._id) }}"
-                                      method="POST" class="d-inline">
-                                    <button type="submit"
-                                            class="btn btn-sm btn-outline-success"
-                                            title="Agregar 1 unidad"
-                                            aria-label="Agregar 1 unidad">
-                                        <i class="bi bi-plus-lg"></i>
-                                    </button>
-                                </form>
-                            </div>
+                            <!-- A14: botones de ajuste rápido de stock -->
+                            <form method="POST" action="{{ url_for('products.stock_dec', id=product._id) }}"
+                                  style="display:inline; margin-left: 0.4rem;"
+                                  onsubmit="return confirm('¿Disminuir el stock de {{ product.name | e }}?');">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        {% if stock_val <= 0 %}disabled{% endif %}
+                                        title="Disminuir stock (−1)">
+                                    <i class="bi bi-dash"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('products.stock_inc', id=product._id) }}"
+                                  style="display:inline; margin-left: 0.2rem;"
+                                  onsubmit="return confirm('¿Aumentar el stock de {{ product.name | e }}?');">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-success"
+                                        title="Aumentar stock (+1)">
+                                    <i class="bi bi-plus"></i>
+                                </button>
+                            </form>
                         </td>
 
                         <td class="text-end text-nowrap">
