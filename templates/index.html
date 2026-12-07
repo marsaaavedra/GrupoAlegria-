@@ -10,7 +10,7 @@
         <p class="text-muted mb-0">Consulta y busca los productos registrados.</p>
     </div>
     <span class="badge bg-success fs-6">
-        {{ products|length }} productos encontrados
+        {{ total }} productos encontrados
     </span>
 </div>
 
@@ -193,8 +193,24 @@
                     >
                 </div>
 
+
+                <!-- A15: Ordenar por -->
+                <div class="col-md-6">
+                    <label for="sort" class="form-label fw-semibold">
+                        Ordenar por
+                    </label>
+                    <select class="form-select" id="sort" name="sort"
+                            onchange="this.form.submit()">
+                        {% for key, option in sort_options.items() %}
+                        <option value="{{ key }}" {% if sort == key %}selected{% endif %}>
+                            {{ option[0] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
                 <!-- A17: Filtro por estado de stock -->
-                <div class="col-md-12">
+                <div class="col-md-6">
                     <label for="stock_status" class="form-label fw-semibold">
                         Estado de stock
                     </label>
@@ -330,6 +346,62 @@
                 </tbody>
 
             </table>
+        </div>
+
+        <!-- A15: PAGINACIÓN (conserva filtros y orden activos) -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mt-3 gap-2">
+            <small class="text-muted">
+                Mostrando {{ shown_from }}–{{ shown_to }} de {{ total }} productos
+            </small>
+
+            {% if total_pages > 1 %}
+            <nav aria-label="Paginación de productos">
+                <ul class="pagination pagination-sm mb-0">
+
+                    <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('products.list_products', page=page - 1, **active_filters) }}">
+                            Anterior
+                        </a>
+                    </li>
+
+                    {% if page_numbers[0] > 1 %}
+                    <li class="page-item">
+                        <a class="page-link"
+                           href="{{ url_for('products.list_products', page=1, **active_filters) }}">1</a>
+                    </li>
+                    {% if page_numbers[0] > 2 %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                    {% endif %}
+
+                    {% for n in page_numbers %}
+                    <li class="page-item {% if n == page %}active{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('products.list_products', page=n, **active_filters) }}">{{ n }}</a>
+                    </li>
+                    {% endfor %}
+
+                    {% if page_numbers[-1] < total_pages %}
+                    {% if page_numbers[-1] < total_pages - 1 %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                    <li class="page-item">
+                        <a class="page-link"
+                           href="{{ url_for('products.list_products', page=total_pages, **active_filters) }}">{{ total_pages }}</a>
+                    </li>
+                    {% endif %}
+
+                    <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('products.list_products', page=page + 1, **active_filters) }}">
+                            Siguiente
+                        </a>
+                    </li>
+
+                </ul>
+            </nav>
+            {% endif %}
         </div>
 
         {% else %}

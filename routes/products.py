@@ -10,15 +10,30 @@ import uuid
 products_bp = Blueprint('products', __name__)
 db = dbase.dbConnection()
 
+# A15: opciones de ordenamiento y tamaño de página
+PER_PAGE = 10
+SORT_OPTIONS = {
+    'name_asc': ('Nombre: A-Z', 'name', 1),
+    'name_desc': ('Nombre: Z-A', 'name', -1),
+    'price_asc': ('Precio: menor a mayor', 'price', 1),
+    'price_desc': ('Precio: mayor a menor', 'price', -1),
+    'stock_asc': ('Stock: menor a mayor', 'stock', 1),
+    'stock_desc': ('Stock: mayor a menor', 'stock', -1),
+}
+DEFAULT_SORT = 'name_asc'
+
 # A17: Umbral para considerar un producto con stock bajo
 LOW_STOCK_THRESHOLD = 5
 
+# ==============================================================================
+# SECCIÓN INTEGRANTE 1 (HU-04) & INTEGRANTE 4 (HU-10, HU-11): LISTAR Y FILTRAR
+# ==============================================================================
 
 @products_bp.route('/products', methods=['GET'])
 def list_products():
     products_col = db['products']
 
-    # Parámetros de búsqueda y filtros
+ # Parámetros de búsqueda y filtros
     name = request.args.get('name', '').strip()
     category = request.args.get('category', '').strip()
     min_price = request.args.get('min_price', '').strip()
@@ -27,7 +42,7 @@ def list_products():
 
     query = {}
 
-    # A10: Búsqueda por nombre
+ # A10: Búsqueda por nombre
     if name:
         import re
         query['name'] = {
@@ -35,7 +50,7 @@ def list_products():
             '$options': 'i'
         }
 
-    # A10: Filtro por categoría
+ # A10: Filtro por categoría
     if category:
         if category in CATEGORIES:
             query['category'] = category
@@ -77,8 +92,44 @@ def list_products():
     if price_filter:
         query['price'] = price_filter
 
-    # Obtener productos aplicando los filtros
-    products_list = list(products_col.find(query).sort('name', 1))
+    # A15: ordenamiento (sort) y paginación (page)
+    sort = request.args.get('sort', DEFAULT_SORT).strip()
+    if sort not in SORT_OPTIONS:
+        sort = DEFAULT_SORT
+    _, sort_field, sort_direction = SORT_OPTIONS[sort]
+
+    total = products_col.count_documents(query)
+    total_pages = max(1, -(-total // PER_PAGE))  # división hacia arriba
+
+    try:
+        page = int(request.args.get('page', 1))
+    except ValueError:
+        page = 1
+    page = min(max(page, 1), total_pages)
+
+    # Consultar con filtros + orden + paginación.
+    # '_id' como desempate para que el orden sea estable entre páginas.
+    products_list = list(
+        products_col.find(query)
+        .sort([(sort_field, sort_direction), ('_id', 1)])
+        .skip((page - 1) * PER_PAGE)
+        .limit(PER_PAGE)
+    )
+
+    # Filtros activos: se conservan en los enlaces de paginación
+    active_filters = {
+        k: v for k, v in {
+            'name': name,
+            'category': category,
+            'min_price': min_price,
+            'max_price': max_price,
+            'stock_status': stock_status,
+            'sort': sort,
+        }.items() if v
+    }
+
+    first_page = max(1, page - 2)
+    last_page = min(total_pages, page + 2)
 
     # A13: RESUMEN GENERAL DEL INVENTARIO
     inventory_summary = list(products_col.aggregate([
@@ -150,13 +201,26 @@ def list_products():
         category=category,
         min_price=min_price,
         max_price=max_price,
+
+     
+        # A15: Datos de ordenamiento y paginación
+        sort=sort,
+        sort_options=SORT_OPTIONS,
+        page=page,
+        total=total,
+        total_pages=total_pages,
+        page_numbers=range(first_page, last_page + 1),
+        shown_from=(page - 1) * PER_PAGE + 1 if total else 0,
+        shown_to=(page - 1) * PER_PAGE + len(products_list),
+        active_filters=active_filters,
+
+        # A13 y A17: Métricas y filtros de stock
         inventory_summary=inventory_summary,
         stock_status=stock_status,
         out_of_stock_count=out_of_stock_count,
         low_stock_threshold=LOW_STOCK_THRESHOLD
     )
-
-
+ 
 @products_bp.route('/products/new', methods=['GET', 'POST'])
 def create_product():
     if request.method == 'POST':
@@ -379,7 +443,7 @@ def edit_product(id):
         _remove_uploaded_image(product.get('image'))
 
     flash('Producto actualizado correctamente.', 'success')
-    return redirect(url_for('products.list_products'))
+    return redirect(url_for('products.detail_product', id=id))
 
 
 # ------------------------ HU-09: ELIMINAR (CONFIRMACIÓN) ---------------------
