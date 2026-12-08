@@ -480,6 +480,7 @@ def export_products():
     category = request.args.get('category', '').strip()
     min_price = request.args.get('min_price', '').strip()
     max_price = request.args.get('max_price', '').strip()
+    stock_status = request.args.get('stock_status', '').strip()
 
     query = {}
 
@@ -490,20 +491,37 @@ def export_products():
     if category in CATEGORIES:
         query['category'] = category
 
+    if stock_status == 'agotado':
+        query['stock'] = 0
+    elif stock_status == 'bajo':
+        query['stock'] = {
+            '$gte': 1,
+            '$lte': LOW_STOCK_THRESHOLD
+        }
+
     price_filter = {}
+
     try:
         if min_price:
             price_filter['$gte'] = float(min_price)
         if max_price:
             price_filter['$lte'] = float(max_price)
-        if price_filter:
-            query['price'] = price_filter
+        if any(value < 0 for value in price_filter.values()):
+            raise ValueError
+
+        if min_price and max_price and float(min_price) > float(max_price):
+            price_filter = {}
+            
     except ValueError:
         price_filter = {}
+
+    if price_filter:
+        query['price'] = price_filter
 
     products = products_col.find(query).sort('name', 1)
 
     output = io.StringIO()
+    output.write('\ufeff')
     writer = csv.writer(output, delimiter=';')
     writer.writerow(['Producto', 'Descripción', 'Categoría', 'Precio (Bs)', 'Stock'])
 
@@ -518,4 +536,5 @@ def export_products():
 
     response = make_response(output.getvalue())
     response.headers['Content-Disposition'] = 'attachment; filename=productos.csv'
+    response.headers['Content-Type'] = 'text/csv; charset=utf-8'
     return response
