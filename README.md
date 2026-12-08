@@ -3,6 +3,7 @@
 El proyecto consiste en el desarrollo de una aplicación web para la gestión del inventario de un supermercado. Permite administrar los productos registrados, consultar sus fichas detalladas y realizar operaciones de creación, consulta, edición y eliminación (CRUD), almacenando la información en MongoDB Atlas.
 
 Además, facilita la búsqueda y organización de productos mediante filtros combinados por nombre, categoría y rango de precios. En la iteración más reciente se incorporaron funcionalidades para el control de stock, el resumen de métricas del inventario, el ordenamiento y la paginación del catálogo, y la exportación de información en formato CSV.
+
 2. Objetivos
 - Desarrollar una aplicación web modular utilizando Flask para gestionar productos de un supermercado.
 - Implementar operaciones de registro, consulta, edición y eliminación de productos.
