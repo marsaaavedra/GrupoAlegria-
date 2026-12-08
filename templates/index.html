@@ -236,6 +236,12 @@
                    class="btn btn-outline-secondary">
                     Limpiar filtros
                 </a>
+
+                <button type="submit"
+                        formaction="{{ url_for('products.export_products') }}"
+                        class="btn btn-outline-success">
+                    <i class="bi bi-download"></i> Descargar CSV
+                </button>
             </div>
 
         </form>
