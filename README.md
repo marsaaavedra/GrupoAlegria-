@@ -219,4 +219,4 @@ Las siguientes historias se incorporaron al tablero de Trello para ampliar las f
 ## 9. Repositorio y video demostrativo
 
 - **Repositorio GitHub:** https://github.com/marsaaavedora/GrupoAlegria-
-- **Video demostrativo:** https://youtu.be/vjWYZiqaFLA
+- **Video demostrativo:** https://youtu.be/eXJkQD6Q0p0?si=RSqpxGl_bEF90a93
